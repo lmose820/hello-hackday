@@ -3,6 +3,7 @@
 // This page provides the full-screen frame and every control as real HTML,
 // so the world works with a keyboard and a screen reader.
 import { site, url } from '../../site.js';
+import { quotes } from '../../scripts/world-content.js';
 import '../../styles/global.css';
 import '../../styles/world.css';
 ---
@@ -33,12 +34,23 @@ import '../../styles/world.css';
 
       <p class="world-toast" data-status role="status" aria-live="polite"></p>
 
+      <section class="visually-hidden" aria-labelledby="billboards-heading">
+        <h2 id="billboards-heading">On the billboards: quotes from colleagues</h2>
+        <ul>
+          {quotes.map((q) => <li>{q.label}: “{q.text}”</li>)}
+        </ul>
+        <p><a href={url('/feedback/')}>Read all the feedback</a></p>
+      </section>
+
       <div class="world-bottom" data-bottom>
         <p id="world-hint" class="world-hint">
           <span class="badge">Rough prototype</span>
-          Click or tap to drift, or use the arrow keys. Drift into the Bank and visit the cashier.
+          Click or tap to drift, or use the arrow keys. Visit the Bank, the Doughnut Shop and the billboards.
         </p>
-        <button class="button world-guide" type="button" data-guide>Go to the Bank</button>
+        <div class="world-guides">
+          <button class="button world-guide world-guide-2" type="button" data-guide-2>Go to the Doughnut Shop</button>
+          <button class="button world-guide" type="button" data-guide>Go to the Bank</button>
+        </div>
       </div>
 
       <section class="note-ui" data-note-ui hidden aria-label="Your bank notes">

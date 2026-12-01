@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import { caseStudy, notes } from './bank-content.js';
+import { quotes, doughnutStory } from './world-content.js';
 
 const root = document.querySelector('[data-world]');
 const base = root.dataset.base.endsWith('/') ? root.dataset.base : `${root.dataset.base}/`;
@@ -53,6 +54,7 @@ function start() {
   const viewport = $('[data-viewport]');
   const toast = $('[data-status]');
   const guideBtn = $('[data-guide]');
+  const guide2Btn = $('[data-guide-2]');
   const skipBtn = $('[data-skip]');
   const fadeEl = $('[data-fade]');
   const noteUi = $('[data-note-ui]');
@@ -81,15 +83,17 @@ function start() {
   const street = buildStreet();
   const bank = buildBank();
   const money = buildMoney();
+  const shop = buildShop();
+  const box = buildDoughnutBox();
 
   // ---------- The player: a warm, glowing ghost with a fading trail ----------
   const player = makeGhost({ color: '#e3a21a', opacity: 1 });
   const trail = makeTrail('#f2b632');
-  const pointMaterials = [trail.material, street.specks.material, bank.specks.material];
+  const pointMaterials = [trail.material, street.specks.material, bank.specks.material, shop.specks.material];
 
   const me = { x: 0, z: 0, vx: 0, vz: 0, target: null, spawnTimer: 0 };
   let world = null;
-  let mode = 'walk'; // 'walk' or 'notes'
+  let mode = 'walk'; // 'walk', 'notes' or 'doughnuts'
   let busy = false; // true during a swirl, so triggers don't fire twice
 
   function enter(place, spawn) {
@@ -155,28 +159,55 @@ function start() {
   }
 
   function receiveMoney() {
-    if (mode === 'notes') return;
+    if (mode !== 'walk') return;
     me.target = null;
     keys.clear();
     say('The cashier hands you seven notes.');
-    transition(openNotes);
+    transition(() => openViewer('notes'));
+  }
+
+  function goIntoShop() {
+    transition(() => {
+      enter(shop, shop.spawn);
+      say("You're inside the Doughnut Shop. Your order is waiting at the counter.");
+    });
+  }
+
+  function leaveShop() {
+    transition(() => {
+      enter(street, { x: street.shopDoor.x, z: 3.2 });
+      say("You're back on the street.");
+    });
+  }
+
+  function receiveDoughnuts() {
+    if (mode !== 'walk') return;
+    me.target = null;
+    keys.clear();
+    say('The baker hands you a dozen doughnuts with sprinkles.');
+    transition(() => openViewer('doughnuts'));
   }
 
   function skipToMoney() {
-    if (mode === 'notes') return;
+    if (mode !== 'walk') return;
     if (world !== bank) enter(bank, { x: 0, z: -2.6 });
     receiveMoney();
   }
 
   // ---------- Guide button: the next step, for anyone who'd rather not steer ----------
   function updateGuide() {
-    if (mode === 'notes') return;
-    guideBtn.textContent = world === street ? 'Go to the Bank' : 'Go to Cashier 2';
+    if (mode !== 'walk') return;
+    guide2Btn.hidden = world !== street;
+    if (world === street) guideBtn.textContent = 'Go to the Bank';
+    else if (world === bank) guideBtn.textContent = 'Go to Cashier 2';
+    else guideBtn.textContent = 'Go to the counter';
   }
   guideBtn.addEventListener('click', () => {
     if (world === street) walkTo(street.door.x, street.door.z);
-    else walkTo(bank.cashier.x, bank.cashier.z);
+    else if (world === bank) walkTo(bank.cashier.x, bank.cashier.z);
+    else walkTo(shop.counter.x, shop.counter.z);
   });
+  guide2Btn.addEventListener('click', () => walkTo(street.shopDoor.x, street.shopDoor.z));
   skipBtn.addEventListener('click', skipToMoney);
 
   // ---------- Keyboard ----------
@@ -191,16 +222,17 @@ function start() {
 
   window.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (mode === 'notes') {
+    if (mode !== 'walk') {
+      if (!viewer) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        closeNotes();
+        closeViewer();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        turnNote(1);
+        turnItem(1);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        turnNote(-1);
+        turnItem(-1);
       }
       return;
     }
@@ -229,8 +261,8 @@ function start() {
     const dx = e.clientX - press.x;
     const dy = e.clientY - press.y;
     press = null;
-    if (mode === 'notes') {
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) turnNote(dx < 0 ? 1 : -1);
+    if (mode !== 'walk') {
+      if (viewer && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) turnItem(dx < 0 ? 1 : -1);
       return;
     }
     if (Math.hypot(dx, dy) < 10) tap(e.clientX, e.clientY);
@@ -335,53 +367,99 @@ function start() {
     moveCamera(dt, false);
   }
 
+  const camPos = new THREE.Vector3();
+  const camLook = new THREE.Vector3();
   function moveCamera(dt, snap) {
     const o = world.cameraOffset;
+    camPos.set(me.x + o.x, o.y, me.z + o.z);
+    camLook.set(me.x, 1.1, me.z - o.lookAhead);
+    if (world.cameraFor) world.cameraFor(me.x, me.z, camPos, camLook, camera.aspect);
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
-    camera.position.lerp(new THREE.Vector3(me.x + o.x, o.y, me.z + o.z), k);
-    lookAt.lerp(new THREE.Vector3(me.x, 1.1, me.z - o.lookAhead), k);
+    camera.position.lerp(camPos, k);
+    lookAt.lerp(camLook, k);
     camera.lookAt(lookAt);
   }
 
-  // ---------- Notes (close-up of the money) ----------
-  let noteIndex = 0;
+  // ---------- Close-ups: the bank notes and the dozen doughnuts ----------
+  const storyUrl = `${base}work/doughnut-shop/`;
+  const viewers = {
+    notes: {
+      items: notes,
+      scene: money.scene,
+      camera: money.camera,
+      label: 'Your bank notes',
+      noun: 'note',
+      closeLabel: 'Back to the bank',
+      count: (n, i) => `Note ${i + 1} of ${notes.length}: £${n.value}, ${n.title}`,
+      heading: (n) => n.title,
+      link: (n) => `${caseUrl}#${n.anchor}`,
+      layout: (snap) => layoutNotes(snap),
+      update: (dt, t) => updateNotes(dt, t),
+      leave: () => enter(bank, { x: 0, z: -2.5 }),
+      leaveMessage: "You're back in the Bank. Drift out to the street whenever you're ready.",
+    },
+    doughnuts: {
+      items: doughnutStory,
+      scene: box.scene,
+      camera: box.camera,
+      label: 'Your dozen doughnuts',
+      noun: 'doughnut',
+      closeLabel: 'Back to the shop',
+      count: (n, i) => `Doughnut ${i + 1} of ${doughnutStory.length}: ${n.section}`,
+      heading: (n) => n.section,
+      link: (n) => `${storyUrl}#${n.anchor}`,
+      layout: (snap) => box.show(itemIndex, snap),
+      update: (dt, t) => box.update(dt, t),
+      leave: () => enter(shop, { x: 0, z: -1.1 }),
+      leaveMessage: "You're back in the Doughnut Shop. Drift out to the street whenever you're ready.",
+    },
+  };
+  let viewer = null;
+  let itemIndex = 0;
   let textOpen = false;
 
-  function openNotes() {
-    mode = 'notes';
-    root.dataset.mode = 'notes';
+  function openViewer(kind) {
+    viewer = viewers[kind];
+    mode = kind;
+    root.dataset.mode = 'view';
     noteUi.hidden = false;
-    noteIndex = 0;
-    layoutNotes(true);
+    noteUi.setAttribute('aria-label', viewer.label);
+    prevBtn.setAttribute('aria-label', `Previous ${viewer.noun}`);
+    nextBtn.setAttribute('aria-label', `Next ${viewer.noun}`);
+    closeBtn.textContent = viewer.closeLabel;
+    itemIndex = 0;
+    viewer.layout(true);
     setTextOpen(textOpen);
-    updateNoteUi();
+    updateViewerUi();
     nextBtn.focus({ preventScroll: true });
   }
 
-  function closeNotes() {
+  function closeViewer() {
+    const v = viewer;
     transition(() => {
       mode = 'walk';
       root.dataset.mode = 'walk';
       noteUi.hidden = true;
-      enter(bank, { x: 0, z: -2.5 });
-      say("You're back in the Bank. Drift out to the street whenever you're ready.");
+      viewer = null;
+      v.leave();
+      say(v.leaveMessage);
       guideBtn.focus({ preventScroll: true });
     });
   }
 
-  function turnNote(direction) {
-    const next = clamp(noteIndex + direction, 0, notes.length - 1);
-    if (next === noteIndex) return;
-    noteIndex = next;
-    layoutNotes(reduceMotion.matches);
-    updateNoteUi();
+  function turnItem(direction) {
+    const next = clamp(itemIndex + direction, 0, viewer.items.length - 1);
+    if (next === itemIndex) return;
+    itemIndex = next;
+    viewer.layout(reduceMotion.matches);
+    updateViewerUi();
   }
 
   // Read notes are turned over to the left like pages; the rest stay stacked.
   function layoutNotes(snap) {
     money.notes.forEach((n, k) => {
-      const read = k < noteIndex;
-      const rel = k - noteIndex;
+      const read = k < itemIndex;
+      const rel = k - itemIndex;
       n.target = read
         ? { angle: Math.PI, x: -NOTE_W / 2, z: 0, y: 0.02 + 0.004 * k, jitter: 0 }
         : { angle: 0, x: -NOTE_W / 2 + rel * 0.035, z: -rel * 0.03, y: 0.004 * (notes.length - rel), jitter: rel === 0 ? 0 : n.jitter };
@@ -404,16 +482,16 @@ function start() {
     }
   }
 
-  function updateNoteUi() {
-    const n = notes[noteIndex];
-    countEl.textContent = `Note ${noteIndex + 1} of ${notes.length}: £${n.value}, ${n.title}`;
-    prevBtn.setAttribute('aria-disabled', String(noteIndex === 0));
-    nextBtn.setAttribute('aria-disabled', String(noteIndex === notes.length - 1));
-    textLink.href = `${caseUrl}#${n.anchor}`;
+  function updateViewerUi() {
+    const n = viewer.items[itemIndex];
+    countEl.textContent = viewer.count(n, itemIndex);
+    prevBtn.setAttribute('aria-disabled', String(itemIndex === 0));
+    nextBtn.setAttribute('aria-disabled', String(itemIndex === viewer.items.length - 1));
+    textLink.href = viewer.link(n);
 
     textEl.replaceChildren();
     const h = document.createElement('h2');
-    h.textContent = n.title;
+    h.textContent = viewer.heading(n);
     textEl.appendChild(h);
     if (n.stats) {
       const ul = document.createElement('ul');
@@ -427,7 +505,7 @@ function start() {
       textEl.appendChild(ul);
     } else {
       const p = document.createElement('p');
-      p.textContent = n.body;
+      p.textContent = n.body ?? n.text;
       textEl.appendChild(p);
     }
   }
@@ -439,16 +517,20 @@ function start() {
     textToggle.textContent = open ? 'Hide text' : 'Show text';
   }
 
-  prevBtn.addEventListener('click', () => turnNote(-1));
-  nextBtn.addEventListener('click', () => turnNote(1));
-  closeBtn.addEventListener('click', closeNotes);
+  prevBtn.addEventListener('click', () => turnItem(-1));
+  nextBtn.addEventListener('click', () => turnItem(1));
+  closeBtn.addEventListener('click', closeViewer);
   textToggle.addEventListener('click', () => setTextOpen(!textOpen));
 
   // ---------- Place-specific triggers ----------
   street.triggers.push(
     { ...street.door, r: 0.8, onEnter: goInside },
-    { x: -15.2, z: 1.8, r: 1.5, onEnter: () => say("The Doughnut Shop isn't open yet. Its story is coming soon.") },
-    { x: 17.5, z: 1.8, r: 1.8, onEnter: () => say('The billboards are going up soon, with feedback from colleagues.') },
+    { ...street.shopDoor, r: 0.8, onEnter: goIntoShop },
+    { x: 16.4, z: 1.6, r: 2.6, onEnter: () => say('Three quotes from colleagues are on the billboards. All the feedback is on the Feedback page.') },
+  );
+  shop.triggers.push(
+    { ...shop.counter, r: 0.8, onEnter: receiveDoughnuts },
+    { x: 0, z: 5.6, r: 0.9, onEnter: leaveShop },
   );
   bank.triggers.push(
     { ...bank.cashier, r: 0.8, onEnter: receiveMoney },
@@ -468,7 +550,8 @@ function start() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     money.frame(w / h);
-    if (mode === 'notes') layoutNotes(true);
+    box.frame(w / h);
+    if (viewer) viewer.layout(true);
     const scale = bufferSize.y / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
     for (const m of pointMaterials) m.uniforms.uScale.value = scale;
   }
@@ -491,15 +574,16 @@ function start() {
     if (!reduceMotion.matches) {
       street.animate(calmTime);
       bank.animate(calmTime);
+      shop.animate(calmTime);
     }
 
     let scene;
     let cam;
-    if (mode === 'notes') {
-      updateNotes(dt, calmTime);
-      post.uniforms.uPaint.value = 0; // keep the notes crisp and readable
-      scene = money.scene;
-      cam = money.camera;
+    if (viewer) {
+      viewer.update(dt, calmTime);
+      post.uniforms.uPaint.value = 0; // keep close-ups crisp and readable
+      scene = viewer.scene;
+      cam = viewer.camera;
     } else {
       update(dt, calmTime);
       post.uniforms.uPaint.value = 1;
@@ -983,7 +1067,10 @@ function buildStreet() {
   box(shopG, 9, 9, 8, -18, 4.5, -4, '#f3dfd4');
   box(shopG, 9.3, 0.35, 8.3, -18, 9.1, -4, '#e6cfc3');
   windowPane(shopG, -19.6, 1.7, 0.02, 5.2, 2.4, true, '#ffe3c2');
-  box(shopG, 1.4, 2.6, 0.12, -15.0, 1.3, 0.06, '#7d4a5a');
+  const shopDoorway = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ color: '#ffe3c2' }));
+  shopDoorway.position.set(-15.0, 1.3, 0.07);
+  shopG.add(shopDoorway);
+  box(shopG, 1.7, 0.18, 0.2, -15.0, 2.7, 0.1, '#e6cfc3');
   const stripes = canvasTexture(512, 128, (ctx) => {
     for (let i = 0; i < 16; i++) {
       ctx.fillStyle = i % 2 ? '#fbf7f2' : COLORS.peach;
@@ -1004,7 +1091,7 @@ function buildStreet() {
     ctx.font = '700 50px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('The Doughnut Shop · opening soon', w / 2, h / 2 + 2);
+    ctx.fillText('The Doughnut Shop', w / 2, h / 2 + 2);
   });
   shopSign.position.set(-18, 4.4, 0.03);
   shopG.add(shopSign);
@@ -1018,37 +1105,80 @@ function buildStreet() {
   doughnut.position.set(-13.6, 4.2, 1.1);
   shopG.add(doughnut);
   solid(-22.5, -13.5, -8, 0.2);
-  shopG.userData.action = { target: { x: -15.2, z: 1.8 } };
+  shopG.userData.action = { target: { x: -15.0, z: 1.2 } };
   clickables.push(shopG);
 
-  // --- The billboards (coming soon) ---
+  // --- The billboards: three quotes from colleagues, big enough to read ---
   const boardsG = new THREE.Group();
   scene.add(boardsG);
+  const BOARD_W = 4.2;
+  const BOARD_H = 2.5;
   const boards = [
-    { x: 14.2, z: -2, h: 3.4, rot: 0.3, bg: COLORS.deepBlue, fg: '#fbf7f2', lines: ['What', 'colleagues say'] },
-    { x: 17.8, z: -4.5, h: 5.2, rot: 0, bg: COLORS.yellow, fg: COLORS.ink, lines: ['Coming', 'soon'] },
-    { x: 21.4, z: -2, h: 3.8, rot: -0.3, bg: COLORS.peach, fg: COLORS.ink, lines: ['Feedback', 'square'] },
+    { x: 11.8, z: -1.0, y: 3.5, rot: 0.12, bg: COLORS.deepBlue, fg: '#fbf7f2', kicker: COLORS.yellow },
+    { x: 16.4, z: -1.8, y: 4.0, rot: 0, bg: '#fbf7f2', fg: COLORS.ink, kicker: COLORS.deepBlue },
+    { x: 21.0, z: -1.0, y: 3.5, rot: -0.12, bg: '#f6dccf', fg: COLORS.ink, kicker: '#8a3b55' },
   ];
-  for (const b of boards) {
-    cyl(boardsG, 0.12, b.h, b.x, b.h / 2, b.z, '#3a3640');
-    const frame = box(boardsG, 3.9, 2.3, 0.15, b.x, b.h + 1, b.z - 0.09, '#3a3640');
-    frame.rotation.y = b.rot;
-    const board = sign(3.6, 2, (ctx, w, h) => {
+  boards.forEach((b, i) => {
+    const q = quotes[i];
+    for (const side of [-1, 1]) {
+      const lx = b.x + side * 1.6 * Math.cos(b.rot);
+      const lz = b.z - side * 1.6 * Math.sin(b.rot) - 0.15;
+      const legH = b.y - BOARD_H / 2;
+      cyl(boardsG, 0.08, legH, lx, legH / 2, lz, '#3a3640');
+      solid(lx - 0.15, lx + 0.15, lz - 0.15, lz + 0.15);
+    }
+    const g = new THREE.Group();
+    g.position.set(b.x, b.y, b.z);
+    g.rotation.y = b.rot;
+    boardsG.add(g);
+    box(g, BOARD_W + 0.3, BOARD_H + 0.3, 0.18, 0, 0, -0.1, '#3a3640');
+    const board = sign(BOARD_W, BOARD_H, (ctx, w, h) => {
       ctx.fillStyle = b.bg;
       ctx.fillRect(0, 0, w, h);
+      const pad = 120;
+      ctx.fillStyle = b.kicker;
+      ctx.font = '700 72px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText(q.label.toUpperCase(), pad, 180);
+      // Fit the quote as large as it will go.
+      const maxW = w - pad * 2;
+      const room = h - 170 - 230;
+      let size = 120;
+      let lines;
+      do {
+        ctx.font = `italic 500 ${size}px Georgia, "Times New Roman", serif`;
+        lines = wrap(ctx, `“${q.text}”`, maxW);
+        if (lines.length * size * 1.22 <= room) break;
+        size -= 4;
+      } while (size > 56);
       ctx.fillStyle = b.fg;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '700 104px Georgia, "Times New Roman", serif';
-      b.lines.forEach((line, i) => ctx.fillText(line, w / 2, h / 2 + (i - 0.5) * 130));
-    });
-    board.position.set(b.x, b.h + 1, b.z);
-    board.rotation.y = b.rot;
-    boardsG.add(board);
-    solid(b.x - 0.2, b.x + 0.2, b.z - 0.2, b.z + 0.2);
-  }
-  boardsG.userData.action = { target: { x: 17.5, z: 1.8 } };
+      lines.forEach((line, k) => ctx.fillText(line, pad, 170 + 60 + size + k * size * 1.22));
+      ctx.globalAlpha = 0.85;
+      ctx.font = '500 66px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText('— Feedback from a colleague', pad, h - 100);
+      ctx.globalAlpha = 1;
+    }, 2048);
+    g.add(board);
+  });
+  boardsG.userData.action = { target: { x: 16.4, z: 1.6 } };
   clickables.push(boardsG);
+
+  // When you stand by a billboard, the camera turns to face it squarely so it can be read.
+  const closeBoard = new THREE.Vector3();
+  const closeLook = new THREE.Vector3();
+  function cameraFor(x, z, pos, look, aspect) {
+    if (z > 6) return;
+    let best = boards[0];
+    for (const b of boards) if (Math.abs(b.x - x) < Math.abs(best.x - x)) best = b;
+    const d = Math.hypot(best.x - x, Math.max(0, z - 1.6));
+    const w = clamp(1 - (d - 1.2) / 2.6, 0, 1);
+    if (!w) return;
+    const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const dist = Math.max((BOARD_H + 0.9) / (2 * t), (BOARD_W + 0.6) / (2 * t * aspect));
+    closeBoard.set(best.x + Math.sin(best.rot) * dist, best.y - 0.2, best.z + Math.cos(best.rot) * dist);
+    closeLook.set(best.x, best.y - 0.1, best.z);
+    pos.lerp(closeBoard, w);
+    look.lerp(closeLook, w);
+  }
 
   // --- Terraced houses either side, with lit windows ---
   const terraces = [
@@ -1124,7 +1254,9 @@ function buildStreet() {
     triggers: [],
     bounds,
     door: { x: 0, z: 1.6 },
+    shopDoor: { x: -15.0, z: 1.2 },
     cameraOffset: { x: 0, y: 9, z: 14, lookAhead: 4 },
+    cameraFor,
     blocked: makeBlocked(bounds, obstacles),
     animate(t) {
       doughnut.rotation.y = Math.sin(t * 0.6) * 0.6;
@@ -1401,6 +1533,391 @@ function buildBank() {
 }
 
 // =====================================================================
+// Inside the Doughnut Shop: counter, baker, delivery map and drivers
+// =====================================================================
+function buildShop() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#f3e9e3');
+  scene.fog = new THREE.Fog(0xf3e9e3, 16, 34);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8bfb4, 1.9));
+  const light = new THREE.DirectionalLight(0xfff0e0, 1.2);
+  light.position.set(-5, 12, 8);
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  Object.assign(light.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
+  light.shadow.normalBias = 0.03;
+  scene.add(light);
+
+  const obstacles = [];
+  const solid = (minX, maxX, minZ, maxZ) => obstacles.push({ minX, maxX, minZ, maxZ });
+  const clickables = [];
+
+  // Tiled floor and pink-and-cream walls (the front is open so you can see in).
+  const tiles = canvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = '#fbf4ef';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#f2d6de';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(128, 128, 128, 128);
+  });
+  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
+  tiles.repeat.set(8, 6);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.8 }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  const wall = '#f8ebe8';
+  box(scene, 16.6, 5, 0.3, 0, 2.5, -6.15, wall);
+  box(scene, 0.3, 5, 12, -8.15, 2.5, 0, wall);
+  box(scene, 0.3, 5, 12, 8.15, 2.5, 0, wall);
+  box(scene, 16.6, 1.0, 0.34, 0, 0.5, -6.1, '#e8a0b4');
+  box(scene, 0.34, 1.0, 12, -8.1, 0.5, 0, '#e8a0b4');
+  box(scene, 0.34, 1.0, 12, 8.1, 0.5, 0, '#e8a0b4');
+  box(scene, 6.6, 0.8, 0.3, -4.7, 0.4, 6.0, wall);
+  box(scene, 6.6, 0.8, 0.3, 4.7, 0.4, 6.0, wall);
+
+  // The counter, with a glass case of doughnuts.
+  const counterG = new THREE.Group();
+  scene.add(counterG);
+  box(counterG, 10, 1.05, 1, 0, 0.525, -3.2, '#e8a0b4');
+  box(counterG, 10.2, 0.08, 1.15, 0, 1.09, -3.2, '#fbf7f2');
+  const caseGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(4.2, 0.7, 0.85),
+    new THREE.MeshStandardMaterial({ color: '#e8f4f8', transparent: true, opacity: 0.25 }),
+  );
+  caseGlass.position.set(-2.6, 1.48, -3.2);
+  counterG.add(caseGlass);
+  const icings = ['#f4a7c0', '#fbf3e6', '#7a4a3a', '#f2b8a0', COLORS.yellow, '#c9a0dc'];
+  const shelf = new THREE.InstancedMesh(new THREE.TorusGeometry(0.11, 0.05, 10, 24), new THREE.MeshStandardMaterial({ roughness: 0.7 }), 16);
+  const m4 = new THREE.Matrix4();
+  const flatRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  for (let k = 0; k < 16; k++) {
+    m4.compose(new THREE.Vector3(-4.35 + (k % 8) * 0.5, 1.2, -3.35 + Math.floor(k / 8) * 0.32), flatRot, new THREE.Vector3(1, 1, 1));
+    shelf.setMatrixAt(k, m4);
+    shelf.setColorAt(k, new THREE.Color(icings[k % icings.length]));
+  }
+  counterG.add(shelf);
+  box(counterG, 0.6, 0.45, 0.45, 3.5, 1.35, -3.2, '#5a4a57'); // till
+  solid(-5.2, 5.2, -3.8, -2.6);
+  counterG.userData.action = { target: { x: 0, z: -2.1 } };
+  clickables.push(counterG);
+
+  const bubble = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      transparent: true,
+      map: canvasTexture(640, 160, (ctx) => {
+        ctx.fillStyle = 'rgba(255,253,248,0.95)';
+        roundRect(ctx, 8, 8, 624, 120, 40);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(294, 126);
+        ctx.lineTo(320, 156);
+        ctx.lineTo(346, 126);
+        ctx.fill();
+        ctx.fillStyle = COLORS.ink;
+        ctx.font = 'italic 600 54px Georgia, "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText("Your dozen's ready!", 320, 70);
+      }),
+    }),
+  );
+  bubble.scale.set(3.2, 0.8, 1);
+  bubble.position.set(0, 2.75, -4.3);
+  scene.add(bubble);
+  const spot = new THREE.Mesh(
+    new THREE.RingGeometry(0.4, 0.55, 40),
+    new THREE.MeshBasicMaterial({ color: '#e86a8f', transparent: true, opacity: 0.85 }),
+  );
+  spot.rotation.x = -Math.PI / 2;
+  spot.position.set(0, 0.03, -2.1);
+  scene.add(spot);
+
+  // Menu board and the day's delivery route on the back wall.
+  const menu = sign(4.6, 2, (ctx, w, h) => {
+    ctx.fillStyle = '#3a2f3f';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fbe9ef';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic 500 120px Georgia, "Times New Roman", serif';
+    ctx.fillText("Today's doughnuts", w / 2, 210);
+    ctx.font = '500 72px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText('Glazed · Sprinkles · Jam', w / 2, 400);
+    ctx.fillText('Custard · Cinnamon', w / 2, 510);
+    ctx.fillStyle = COLORS.yellow;
+    ctx.font = '600 60px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText('Delivered across town', w / 2, 700);
+  }, 2048);
+  menu.position.set(-3.5, 3.4, -5.98);
+  scene.add(menu);
+  const map = sign(4.4, 2.5, (ctx, w, h) => {
+    ctx.fillStyle = '#fbf7f2';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#e2d8cf';
+    ctx.lineWidth = 26;
+    for (let x = 160; x < w; x += 300) {
+      ctx.beginPath();
+      ctx.moveTo(x, 230);
+      ctx.lineTo(x + 60, h - 160);
+      ctx.stroke();
+    }
+    for (let y = 300; y < h - 150; y += 180) {
+      ctx.beginPath();
+      ctx.moveTo(80, y);
+      ctx.lineTo(w - 80, y + 40);
+      ctx.stroke();
+    }
+    const stops = [[260, 360], [700, 520], [1100, 380], [1480, 640], [1820, 470]];
+    ctx.setLineDash([30, 24]);
+    ctx.strokeStyle = COLORS.deepBlue;
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    stops.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    stops.forEach(([x, y], i) => {
+      const done = i < 3;
+      ctx.fillStyle = done ? '#2f7a45' : '#e86a8f';
+      ctx.beginPath();
+      ctx.arc(x, y, 50, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 56px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(done ? '✓' : String(i + 1), x, y + 2);
+    });
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = COLORS.ink;
+    ctx.font = 'italic 500 104px Georgia, "Times New Roman", serif';
+    ctx.fillText("Today's delivery route", 90, 150);
+    ctx.font = '500 56px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText('Drivers tick off each order as it’s delivered', 90, h - 70);
+  }, 2048);
+  map.position.set(3.6, 3.2, -5.98);
+  scene.add(map);
+
+  // Café tables, delivery bags by the door, and a plant.
+  for (const [x, z] of [[-5.8, 1.2], [-5.8, 3.8]]) {
+    cyl(scene, 0.6, 0.06, x, 0.75, z, '#fbf7f2');
+    cyl(scene, 0.06, 0.72, x, 0.36, z, '#5a4a57');
+    solid(x - 0.7, x + 0.7, z - 0.7, z + 0.7);
+  }
+  for (const [x, z] of [[5.3, 3.0], [6.1, 3.3], [5.7, 2.6]]) box(scene, 0.5, 0.45, 0.45, x, 0.225, z, COLORS.peach);
+  solid(4.9, 6.5, 2.2, 3.7);
+  cyl(scene, 0.35, 0.7, 7.3, 0.35, -5.3, '#b38f78');
+  const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 1), mat('#a9bcb3'));
+  leaves.position.set(7.3, 1.25, -5.3);
+  scene.add(leaves);
+  solid(6.8, 7.8, -5.8, -4.8);
+
+  const wayOut = sign(2.4, 1, (ctx, w, h) => {
+    ctx.fillStyle = '#e8a0b4';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#3a2f3f';
+    ctx.font = '600 64px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Way out ↓', w / 2, h / 2);
+  });
+  wayOut.rotation.x = -Math.PI / 2;
+  wayOut.position.set(0, 0.03, 5.2);
+  scene.add(wayOut);
+
+  // People: the baker and a helper, drivers waiting, customers at tables, someone queuing.
+  const crowd = addCrowd(scene, [
+    { x: 0, z: -4.4, color: '#e3a06e', opacity: 0.85 },
+    { x: 3.2, z: -4.4, color: '#d98fa6', opacity: 0.75 },
+    { x: 5.2, z: 4.1, color: '#7f9bb3' },
+    { x: 6.6, z: 4.3, color: '#6f8797', scale: 0.94 },
+    { x: -6.5, z: 1.2, seated: true, color: '#c48f7c' },
+    { x: -5.1, z: 3.8, seated: true, color: '#9a8fb8' },
+    { x: 1.7, z: -1.6, color: '#7fa598' },
+    { x: 3, z: 0.5, area: { minX: 1.5, maxX: 6.5, minZ: -1.5, maxZ: 1.5 }, color: '#9a8fb8', scale: 0.92 },
+  ]);
+  const baker = crowd[0];
+
+  const specks = makeSpecks(50, { minX: -7, maxX: 7, minY: 0.5, maxY: 4.5, minZ: -5, maxZ: 5 }, 44);
+  scene.add(specks.points);
+  shadows(scene);
+
+  const bounds = { minX: -7.6, maxX: 7.6, minZ: -5.6, maxZ: 5.9 };
+  return {
+    scene,
+    clickables,
+    crowd,
+    specks,
+    triggers: [],
+    bounds,
+    counter: { x: 0, z: -2.1 },
+    spawn: { x: 0, z: 4.3 },
+    cameraOffset: { x: 0, y: 6.5, z: 8.5, lookAhead: 2.2 },
+    blocked: makeBlocked(bounds, obstacles),
+    animate(t) {
+      baker.ghost.group.rotation.y = Math.sin(t * 0.8) * 0.2;
+      bubble.position.y = 2.75 + Math.sin(t * 2) * 0.05;
+      const s = 1 + Math.sin(t * 3) * 0.08;
+      spot.scale.set(s, s, s);
+    },
+  };
+}
+
+// =====================================================================
+// A dozen doughnuts with sprinkles, in an open box, seen close up.
+// Each doughnut tells one part of the story, printed inside the lid.
+// =====================================================================
+function buildDoughnutBox() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#f6ece6');
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c2b8, 2.0));
+  const sun = new THREE.DirectionalLight(0xfff4e6, 1.5);
+  sun.position.set(-2, 6, 3);
+  scene.add(sun);
+  const table = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 16),
+    new THREE.MeshBasicMaterial({
+      map: swirlTexture(12, 2048, ['#ffffff', '#ffffff', '#fbe9ef', '#f4c6d3', '#f2b8a0', '#e8a0b4', COLORS.yellow, COLORS.mist, COLORS.deepBlue], '#f8efeb'),
+    }),
+  );
+  table.rotation.x = -Math.PI / 2;
+  table.position.y = -0.01;
+  scene.add(table);
+
+  const group = new THREE.Group();
+  scene.add(group);
+  const BW = 2.4;
+  const BD = 1.8;
+  const LH = 1.15;
+  box(group, BW, 0.04, BD, 0, 0.02, 0, '#fbf1ec');
+  box(group, BW, 0.16, 0.04, 0, 0.08, BD / 2, '#f4dfe4');
+  box(group, BW, 0.16, 0.04, 0, 0.08, -BD / 2, '#f4dfe4');
+  box(group, 0.04, 0.16, BD, -BW / 2, 0.08, 0, '#f4dfe4');
+  box(group, 0.04, 0.16, BD, BW / 2, 0.08, 0, '#f4dfe4');
+
+  // The open lid lies flat above the box, with the story printed inside.
+  const lidZ = -(BD / 2 + LH / 2 + 0.02);
+  box(group, BW + 0.04, 0.02, LH + 0.04, 0, 0.005, lidZ, '#f4dfe4');
+  const lidCanvas = document.createElement('canvas');
+  lidCanvas.width = 2048;
+  lidCanvas.height = Math.round((2048 * LH) / BW);
+  const lidTexture = new THREE.CanvasTexture(lidCanvas);
+  lidTexture.colorSpace = THREE.SRGBColorSpace;
+  lidTexture.anisotropy = maxAniso;
+  const lid = new THREE.Mesh(new THREE.PlaneGeometry(BW, LH), new THREE.MeshBasicMaterial({ map: lidTexture }));
+  lid.rotation.x = -Math.PI / 2;
+  lid.position.set(0, 0.021, lidZ);
+  group.add(lid);
+
+  function drawLid(index) {
+    const item = doughnutStory[index];
+    const ctx = lidCanvas.getContext('2d');
+    const w = lidCanvas.width;
+    const h = lidCanvas.height;
+    ctx.fillStyle = '#fffaf7';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#e8a0b4';
+    ctx.lineWidth = 14;
+    roundRect(ctx, 30, 30, w - 60, h - 60, 40);
+    ctx.stroke();
+    const pad = 110;
+    ctx.fillStyle = '#a3264f';
+    ctx.font = '700 56px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText('THE DOUGHNUT SHOP · NEW SYSTEM, NEW HABITS', pad, 150);
+    ctx.textAlign = 'right';
+    ctx.fillText(`${index + 1} OF ${doughnutStory.length}`, w - pad, 150);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = COLORS.ink;
+    ctx.font = 'italic 500 120px Georgia, "Times New Roman", serif';
+    ctx.fillText(item.section, pad, 300);
+    let size = 112;
+    let lines;
+    do {
+      ctx.font = `400 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      lines = wrap(ctx, item.text, w - pad * 2);
+      if (lines.length * size * 1.3 <= h - 370 - 90) break;
+      size -= 2;
+    } while (size > 40);
+    lines.forEach((line, k) => ctx.fillText(line, pad, 370 + size + k * size * 1.3));
+    lidTexture.needsUpdate = true;
+  }
+
+  // Twelve doughnuts with icing and sprinkles.
+  const icings = ['#f4a7c0', '#fbf3e6', '#7a4a3a', '#f2b8a0', COLORS.yellow, '#c9a0dc'];
+  const sprinkleColours = [COLORS.yellow, COLORS.deepBlue, '#ffffff', COLORS.peach, '#e86a8f', '#7fc8b0'];
+  const doughGeo = new THREE.TorusGeometry(0.2, 0.09, 16, 40);
+  const icingGeo = new THREE.TorusGeometry(0.2, 0.093, 16, 40);
+  const sprinkleGeo = new THREE.CapsuleGeometry(0.009, 0.035, 2, 6);
+  const sprinkleMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  const rand = rng(5);
+  const tmp = new THREE.Object3D();
+  const doughnuts = [];
+  for (let k = 0; k < 12; k++) {
+    const g = new THREE.Group();
+    g.position.set(((k % 4) - 1.5) * 0.56, 0.13, (Math.floor(k / 4) - 1) * 0.56);
+    const dough = new THREE.Mesh(doughGeo, mat('#d9a066'));
+    dough.rotation.x = -Math.PI / 2;
+    const icing = new THREE.Mesh(icingGeo, mat(icings[k % icings.length]));
+    icing.rotation.x = -Math.PI / 2;
+    icing.scale.set(1, 1, 0.55);
+    icing.position.y = 0.035;
+    const sprinkles = new THREE.InstancedMesh(sprinkleGeo, sprinkleMat, 22);
+    for (let n = 0; n < 22; n++) {
+      const a = rand() * Math.PI * 2;
+      const off = (rand() - 0.5) * 0.12;
+      const rr = 0.2 + off;
+      tmp.position.set(Math.cos(a) * rr, 0.035 + 0.051 * Math.sqrt(Math.max(0, 1 - (off / 0.093) ** 2)) + 0.004, Math.sin(a) * rr);
+      tmp.rotation.set(Math.PI / 2, 0, rand() * Math.PI * 2);
+      tmp.updateMatrix();
+      sprinkles.setMatrixAt(n, tmp.matrix);
+      sprinkles.setColorAt(n, new THREE.Color(sprinkleColours[Math.floor(rand() * sprinkleColours.length)]));
+    }
+    g.add(dough, icing, sprinkles);
+    group.add(g);
+    doughnuts.push({ g, lift: 0, target: 0 });
+  }
+
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+  const centreZ = (lidZ - LH / 2 + BD / 2) / 2;
+  let current = 0;
+  return {
+    scene,
+    camera: cam,
+    frame(aspect) {
+      cam.aspect = aspect;
+      const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const W = BW + 0.3;
+      const H = BD + LH + 0.4;
+      const d = Math.max(H / (0.7 * 2 * t), W / (0.8 * 2 * t * aspect));
+      cam.position.set(0, d, centreZ + d * 0.1);
+      cam.lookAt(0, 0, centreZ);
+      cam.updateProjectionMatrix();
+    },
+    show(index, snap) {
+      current = index;
+      doughnuts.forEach((d, k) => {
+        d.target = k === index ? 1 : 0;
+        if (snap) d.lift = d.target;
+      });
+      drawLid(index);
+    },
+    update(dt, t) {
+      const k = 1 - Math.exp(-dt * 7);
+      doughnuts.forEach((d, i) => {
+        d.lift += (d.target - d.lift) * k;
+        d.g.position.y = 0.13 + d.lift * 0.22;
+        d.g.scale.setScalar(1 + d.lift * 0.18);
+        d.g.rotation.y = reduceMotion.matches || i !== current ? d.g.rotation.y * (1 - k) : Math.sin(t * 0.8) * 0.5;
+      });
+      if (!reduceMotion.matches) {
+        group.position.y = Math.sin(t * 0.9) * 0.02;
+        group.rotation.x = Math.sin(t * 0.6) * 0.015;
+      }
+    },
+  };
+}
+
+// =====================================================================
 // The money: seven notes resting on a painted swirl, seen close up
 // =====================================================================
 function buildMoney() {
@@ -1650,12 +2167,12 @@ function paintedTexture({ size = 1024, base, colors, strokes = 900, flow, widthR
 }
 
 // Brushstrokes spiralling into the middle, like water into a drain.
-function swirlTexture(seed, size = 1024) {
+function swirlTexture(seed, size = 1024, colors = ['#ffffff', '#ffffff', '#ffffff', COLORS.mist, '#c7d3da', COLORS.greyBlue, '#6f8797', COLORS.yellow, COLORS.deepBlue, COLORS.peach], base = '#f3f2ee') {
   const k = size / 1024;
   return paintedTexture({
     size,
-    base: '#f3f2ee',
-    colors: ['#ffffff', '#ffffff', '#ffffff', COLORS.mist, '#c7d3da', COLORS.greyBlue, '#6f8797', COLORS.yellow, COLORS.deepBlue, COLORS.peach],
+    base,
+    colors,
     strokes: 1600,
     flow: (u, v) => Math.atan2(v - 0.5, u - 0.5) + Math.PI / 2 + 0.35,
     widthRange: [8 * k, 34 * k],
