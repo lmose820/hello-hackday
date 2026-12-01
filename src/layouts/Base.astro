@@ -1,0 +1,55 @@
+---
+// The frame shared by every page: header, main content area and footer.
+// Markdown pages pass their details in `frontmatter`; .astro pages pass props.
+import { site, url } from '../site.js';
+import '../styles/global.css';
+
+const fm = Astro.props.frontmatter ?? {};
+const title = Astro.props.title ?? fm.title;
+const description = Astro.props.description ?? fm.description ?? `${site.name}, ${site.role.toLowerCase()}.`;
+const isArticle = Boolean(fm.title);
+const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`;
+---
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="site-name" href={url('/')}>{site.name}</a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href={url('/#work')}>Work</a></li>
+          <li><a href={url('/feedback/')}>Feedback</a></li>
+          <li><a href={site.linkedin} rel="me">LinkedIn</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="main" tabindex="-1">
+      {isArticle ? (
+        <article class="prose">
+          {fm.eyebrow && <p class="eyebrow">{fm.eyebrow}</p>}
+          <h1>{fm.title}</h1>
+          {fm.summary && <p class="lede">{fm.summary}</p>}
+          <slot />
+          <p class="back"><a href={url('/')}>← Back to the front door</a></p>
+        </article>
+      ) : (
+        <slot />
+      )}
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        Want to talk? <a href={site.linkedin} rel="me">Connect with me on LinkedIn</a>.
+      </p>
+      <p>Designed and built by {site.name}.</p>
+    </footer>
+  </body>
+</html>

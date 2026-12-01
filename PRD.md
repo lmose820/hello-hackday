@@ -14,22 +14,24 @@ Each part of the site is designed for a specific audience:
 |---|---|---|
 | **Recruiters** (and agencies, freelance clients) | Who I am and what I do, fast | The 10-second front door |
 | **Conversational AI design leads** (and in-house hiring managers) | Depth: how I approach problems, structure information and lead change | The 3D worlds and their text versions |
+| **Recruiters and design leads** wanting proof from others | What colleagues say about working with me | The Billboards and its text version |
 | **Personal AI agents** searching for someone | A clean, accurate, machine-readable profile | CV-lite profile, `llms.txt`, structured data |
 
 ## Main user journey
 
-1. **Front door (10 seconds).** A visitor sees who I am, what I do, the three case-study headlines and a LinkedIn button.
+1. **Front door (10 seconds).** A visitor sees who I am, what I do, the case-study headlines, a line of colleague feedback and a LinkedIn button.
 2. **Enter the world.** Visitors who want more can explore a 3D space at their own pace. There's no guide character and no script.
-   - **The Bank** (an invented bank) holds three case studies.
+   - **The Bank** (an invented bank) holds my case studies. It launches with one ("Point of panic"), with up to two more to follow.
    - **The Doughnut Shop** holds one story about bringing in a new process, where the real challenge turned out to be changing behaviour inside the team, not the external users.
+   - **The Billboards** is a busy city square of giant billboards showing real feedback from colleagues. The quotes are anonymous, with no names or employers shown.
 3. **Contact.** LinkedIn is reachable from every page and every world.
 4. **Agents.** AI agents read a plain CV-lite profile, `llms.txt` and standard structured data.
 
 ## Release 1: everything ships together
 
 - The 10-second front door
-- Both worlds: the Bank (3 case studies) and the Doughnut Shop (1 story)
-- A text version of every case study and the story
+- All three worlds: the Bank (1 case study at launch), the Doughnut Shop (1 story) and the Billboards (colleague feedback)
+- A text version of every case study, the story and the feedback
 - The agent-readable CV-lite profile, `llms.txt` and structured data
 - LinkedIn contact
 
@@ -81,10 +83,9 @@ The mood (a sunset gradient and water) is inspired by a book cover, but the site
 ## Risks
 
 - **3D performance on phones and older laptops.** Mitigated by keeping the worlds optional and providing text versions.
-- **Building both worlds before launch means longer without public feedback.** Mitigated by private tests of the front door and the Bank first.
+- **Building all three worlds before launch means longer without public feedback.** Mitigated by private tests of the front door and the Bank first.
 
 ## Open questions
 
-- The site's name, and how I want my name shown
+- The site's name (my name is shown as Lara Moseley)
 - The palette and wave motif (decided at design time)
-- My LinkedIn URL

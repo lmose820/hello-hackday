@@ -1,31 +1,41 @@
 ---
-// Temporary placeholder until the front door (build step 2) is ready.
+// The front door: who I am, what I do and where to go next, in about 10 seconds.
+import Base from '../layouts/Base.astro';
+import { site, url } from '../site.js';
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Coming soon</title>
-    <meta name="description" content="A personal site for a conversation designer. Coming soon." />
-    <style>
-      :root { color-scheme: light dark; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        font-family: system-ui, sans-serif;
-        line-height: 1.5;
-        padding: 1.5rem;
-      }
-      main { max-width: 32rem; text-align: center; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>Coming soon</h1>
-      <p>This site is being built. Check back soon.</p>
-    </main>
-  </body>
-</html>
+<Base description="Lara Moseley is a conversation designer who uses customer language, data and curiosity to find the real problem, then designs and builds the answer.">
+  <section class="hero" aria-labelledby="intro">
+    <h1 id="intro">{site.name}</h1>
+    <p class="role">{site.role}</p>
+    <p>
+      I design conversations that get people to the right answer, not just the end of the chat.
+      I think in systems, follow the data until I find what's really going on, and I build
+      things myself. This site is one of them.
+    </p>
+    <p><a class="button" href={site.linkedin} rel="me">Connect on LinkedIn</a></p>
+  </section>
+
+  <section id="work" aria-labelledby="work-heading">
+    <h2 id="work-heading">Work</h2>
+    <ul class="cards">
+      <li class="card">
+        <p class="eyebrow">Case study · The Bank</p>
+        <h3><a href={url('/work/point-of-panic/')}>Point of panic: when "contained" didn't mean resolved</a></h3>
+        <p>Customers trying to stop a subscription payment, and how redesigning the journey led to 71% fewer calls after messaging.</p>
+      </li>
+      <li class="card">
+        <p class="eyebrow">Story · The Doughnut Shop</p>
+        <h3><a href={url('/work/doughnut-shop/')}>New system, new habits</a></h3>
+        <p>Bringing in a delivery route system, where the real challenge was changing how the team worked.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="feedback-heading">
+    <h2 id="feedback-heading">What colleagues say</h2>
+    <blockquote>
+      <p>"Her curiosity, analytical approach and determination to get to the root cause enabled us to quickly move from identifying a symptom to understanding the true issue."</p>
+    </blockquote>
+    <p><a href={url('/feedback/')}>Read more feedback</a></p>
+  </section>
+</Base>
