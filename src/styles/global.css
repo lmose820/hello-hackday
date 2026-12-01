@@ -115,7 +115,7 @@ body.site {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 38rem 16rem at center, rgb(12 13 15 / 0.92) 0%, rgb(12 13 15 / 0.7) 45%, transparent 100%);
+  background: radial-gradient(ellipse 26rem 9rem at center, rgb(12 13 15 / 0.82) 0%, rgb(12 13 15 / 0.55) 55%, transparent 100%);
   z-index: 1;
 }
 .hero-text { position: relative; z-index: 2; max-width: 34rem; padding: 2rem 1.5rem; }

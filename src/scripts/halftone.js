@@ -4,7 +4,7 @@
 // the visitor prefers reduced motion; it pauses when scrolled out of view.
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const RAMP = ['#24415e', '#2c5f8a', '#6f8797', '#9fb3c1', '#dfe6ea', '#f7f5f0'];
+const RAMP = ['#2c5f8a', '#4f7896', '#6f8797', '#9fb3c1', '#dfe6ea', '#f7f5f0'];
 const YELLOW = '#f2c94c';
 const PEACH = '#f2b8a0';
 
@@ -23,16 +23,28 @@ const inBox = (X, Y, x0, x1, y0, y1, soft = 0.012) =>
 // Each shape sets out.b (brightness 0–1) and optionally out.accent (a colour).
 // x runs 0..aspect across, y runs 0..1 down; X/Y are a centred unit square.
 const SHAPES = {
+  // A sun setting over a dotted wave: the PRD's sunset-and-water mood.
   waves(x, y, t, i, j, out, aspect) {
+    const cx = aspect / 2;
+    const surface = 0.66 + 0.06 * Math.sin(x * 1.8 + t * 0.4) + 0.03 * Math.sin(x * 4.3 - t * 0.55);
+    const depth = y - surface;
     let b = 0;
-    for (let k = 0; k < 4; k++) {
-      const mid = 0.36 + k * 0.1 + 0.1 * Math.sin(x * 1.6 + t * 0.35 + k * 1.1) + 0.04 * Math.sin(x * 4.3 - t * 0.6 + k);
-      const d = (y - mid) / (0.045 + k * 0.012);
-      b = Math.max(b, Math.exp(-d * d) * (1 - k * 0.15));
+    out.accent = null;
+    if (depth > -0.03) {
+      const crest = Math.exp(-((depth / 0.022) ** 2));
+      const swell = depth > 0 ? Math.exp(-depth * 3) * (0.42 + 0.28 * Math.sin(depth * 40 - x * 2.5 + t * 0.8)) : 0;
+      b = Math.max(crest, swell);
+      if (crest > 0.6 && hash(i, j) > 0.9) out.accent = PEACH;
+    } else {
+      // The sun, low behind the water, glowing yellow into peach.
+      const r = Math.hypot(x - cx, y - 0.64);
+      const sun = 1 - smooth(0.33, 0.36, r);
+      if (sun > 0.05) {
+        b = sun * (0.55 + 0.35 * smooth(0.36, 0, r));
+        out.accent = y < 0.48 ? YELLOW : PEACH;
+      }
     }
-    const edge = smooth(0, 0.25, x) * smooth(0, 0.25, aspect - x);
-    out.b = b * edge;
-    out.accent = out.b > 0.55 && hash(i, j) > 0.93 ? (hash(j, i) > 0.5 ? YELLOW : PEACH) : null;
+    out.b = b * smooth(0, 0.35, x) * smooth(0, 0.35, aspect - x);
   },
 
   bank(x, y, t, i, j, out, aspect) {
