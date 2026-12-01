@@ -1,0 +1,108 @@
+/* Layout for the 3D world pages: a top bar, the world filling the space,
+   and the exhibit card and list underneath (side by side on wide screens). */
+
+.world-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.world-bar {
+  max-width: none;
+  padding: 0.75rem 1.25rem;
+}
+
+.world {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-rows: minmax(55vh, 1fr) auto;
+}
+
+.world-viewport {
+  position: relative;
+  min-height: 55vh;
+  overflow: hidden;
+  background: linear-gradient(#5b4a8a, #c0587e 45%, #f4845f 75%, #f7b267);
+  touch-action: none;
+  cursor: grab;
+}
+.world-viewport:active { cursor: grabbing; }
+.world-viewport:focus-visible { outline: 4px solid var(--accent); outline-offset: -4px; }
+.world-viewport canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+
+.world-help {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  max-width: 34rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: rgb(29 27 38 / 0.82);
+  color: #fff;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  border-radius: 0.5rem;
+  pointer-events: none;
+}
+.badge {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0 0.4rem;
+  background: #f7b267;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.8rem;
+  border-radius: 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.world-fallback { padding: 2rem 1.5rem; max-width: var(--measure); }
+
+.world-panel {
+  display: grid;
+  gap: 1rem 2rem;
+  padding: 1rem 1.5rem 1.5rem;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+@media (min-width: 56rem) {
+  .world-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.world-info h2 { margin: 0.25rem 0 0.5rem; font-size: 1.4rem; line-height: 1.25; }
+.world-info p, .world-info ul { margin: 0 0 0.75rem; }
+.world-info ul { padding-left: 1.25rem; }
+
+.world-exhibits:focus { outline: none; }
+.world-exhibits ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.world-exhibits button {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.5rem 0.85rem;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.world-exhibits button:hover { border-color: var(--accent); }
+.world-exhibits button[aria-current='true'] { background: var(--sea); border-color: var(--sea); color: #fff; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -37,6 +37,7 @@ const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.r
           {fm.eyebrow && <p class="eyebrow">{fm.eyebrow}</p>}
           <h1>{fm.title}</h1>
           {fm.summary && <p class="lede">{fm.summary}</p>}
+          {fm.world && <p><a href={url(fm.world)}>Explore this case study in 3D</a> (optional)</p>}
           <slot />
           <p class="back"><a href={url('/')}>← Back to the front door</a></p>
         </article>
