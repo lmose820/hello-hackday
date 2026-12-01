@@ -61,7 +61,7 @@ function start() {
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 100);
   camera.rotation.order = 'YXZ';
 
-  scene.add(new THREE.HemisphereLight(0xfff1e0, 0x8a6f63, 1.6));
+  scene.add(new THREE.HemisphereLight(0xfff4e8, 0xb89a8a, 2.4));
   const sun = new THREE.DirectionalLight(0xffd2a6, 1.4);
   sun.position.set(6, 12, 10);
   scene.add(sun);
@@ -138,14 +138,14 @@ function start() {
     if (ex.side === 'left') {
       mesh.position.set(-HALL.x + 0.25, 2.2, ex.at);
       mesh.rotation.y = Math.PI / 2;
-      view = { x: -HALL.x + 3.8, z: ex.at, yaw: Math.PI / 2 };
+      view = { x: -HALL.x + 3.1, z: ex.at, yaw: Math.PI / 2 };
     } else if (ex.side === 'right') {
       mesh.position.set(HALL.x - 0.25, 2.2, ex.at);
       mesh.rotation.y = -Math.PI / 2;
-      view = { x: HALL.x - 3.8, z: ex.at, yaw: -Math.PI / 2 };
+      view = { x: HALL.x - 3.1, z: ex.at, yaw: -Math.PI / 2 };
     } else {
       mesh.position.set(ex.at, 2.5, -HALL.z + 0.25);
-      view = { x: ex.at, z: -HALL.z + 4.8, yaw: 0 };
+      view = { x: ex.at, z: -HALL.z + 4.2, yaw: 0 };
     }
     scene.add(mesh);
 
@@ -281,6 +281,11 @@ function start() {
   });
   viewport.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    // A mouse with no button held isn't dragging (guards against a missed release).
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) {
+      drag = null;
+      return;
+    }
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     drag.x = e.clientX;
@@ -294,6 +299,7 @@ function start() {
   };
   viewport.addEventListener('pointerup', endDrag);
   viewport.addEventListener('pointercancel', endDrag);
+  viewport.addEventListener('lostpointercapture', endDrag);
 
   const RADIUS = 0.35;
   function blocked(x, z) {
