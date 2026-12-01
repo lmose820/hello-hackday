@@ -1,7 +1,7 @@
 ---
 layout: ../layouts/Base.astro
 title: What colleagues say
-eyebrow: Feedback · The Billboards
+tags: [Feedback]
 description: Feedback from colleagues on Lara Moseley's curiosity, analysis, presenting and automation work.
 summary: Feedback I've received from colleagues, shared anonymously.
 ---

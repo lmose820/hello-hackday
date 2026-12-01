@@ -9,16 +9,18 @@ const title = Astro.props.title ?? fm.title;
 const description = Astro.props.description ?? fm.description ?? `${site.name}, ${site.role.toLowerCase()}.`;
 const isArticle = Boolean(fm.title);
 const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`;
+const tags = fm.tags ?? [];
 ---
 <!doctype html>
 <html lang="en-GB">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
   </head>
-  <body>
+  <body class="site">
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <a class="site-name" href={url('/')}>{site.name}</a>
@@ -26,6 +28,7 @@ const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.r
         <ul>
           <li><a href={url('/#work')}>Work</a></li>
           <li><a href={url('/feedback/')}>Feedback</a></li>
+          <li><a href={url('/world/')}>World</a></li>
           <li><a href={site.linkedin} rel="me">LinkedIn</a></li>
         </ul>
       </nav>
@@ -34,10 +37,14 @@ const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.r
     <main id="main" tabindex="-1">
       {isArticle ? (
         <article class="prose">
-          {fm.eyebrow && <p class="eyebrow">{fm.eyebrow}</p>}
+          {tags.length > 0 && (
+            <ul class="tags" aria-label="Topics">
+              {tags.map((tag) => <li>{tag}</li>)}
+            </ul>
+          )}
           <h1>{fm.title}</h1>
           {fm.summary && <p class="lede">{fm.summary}</p>}
-          {fm.world && <p><a href={url(fm.world)}>Explore this case study in 3D</a> (optional)</p>}
+          {fm.world && <p class="world-link"><a href={url(fm.world)}>Explore this case study in 3D</a> (optional)</p>}
           <slot />
           <p class="back"><a href={url('/')}>← Back to the front door</a></p>
         </article>
@@ -47,10 +54,15 @@ const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.r
     </main>
 
     <footer class="site-footer">
-      <p>
-        Want to talk? <a href={site.linkedin} rel="me">Connect with me on LinkedIn</a>.
-      </p>
-      <p>Designed and built by {site.name}.</p>
+      <p class="sign-off">Curious about how things really work, and happiest when I get to build the answer.</p>
+      <div class="footer-row">
+        <ul class="footer-links">
+          <li><a href={site.linkedin} rel="me">LinkedIn <span aria-hidden="true">↗</span></a></li>
+          <li><a href={url('/work/point-of-panic/')}>Case study</a></li>
+          <li><a href={url('/world/')}>The world</a></li>
+        </ul>
+        <p class="credit">Designed and built by {site.name}</p>
+      </div>
     </footer>
   </body>
 </html>

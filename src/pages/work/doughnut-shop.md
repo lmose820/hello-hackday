@@ -1,7 +1,7 @@
 ---
 layout: ../../layouts/Base.astro
 title: New system, new habits
-eyebrow: Story · The Doughnut Shop
+tags: [Story, Change management, Operations]
 description: Bringing in a new delivery route system at Crosstown, where the real challenge was changing how the team worked.
 summary: Bringing in a new delivery route system, where the real challenge turned out to be changing behaviour inside the team, not the technology.
 ---

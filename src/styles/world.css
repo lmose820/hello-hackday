@@ -5,7 +5,14 @@ html:has(.world-page),
   height: 100%;
   overflow: hidden;
 }
-.world-page { margin: 0; }
+.world-page {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.world-page :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 
 .world {
   position: fixed;

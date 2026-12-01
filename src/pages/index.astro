@@ -5,41 +5,60 @@ import { site, url } from '../site.js';
 ---
 <Base description="Lara Moseley is a conversation designer who uses customer language, data and curiosity to find the real problem, then designs and builds the answer.">
   <section class="hero" aria-labelledby="intro">
-    <h1 id="intro">{site.name}</h1>
-    <p class="role">{site.role}</p>
-    <p>
-      I design conversations that get people to the right answer, not just the end of the chat.
-      I think in systems, follow the data until I find what's really going on, and I build
-      things myself. This site is one of them.
-    </p>
-    <p class="hero-actions">
-      <a class="button" href={site.linkedin} rel="me">Connect on LinkedIn</a>
-      <a class="button button-secondary" href={url('/world/')}>Enter the world</a>
-    </p>
+    <canvas class="hero-art" data-halftone="waves" data-animate data-gap="10" aria-hidden="true"></canvas>
+    <div class="hero-text">
+      <h1 id="intro">{site.name}</h1>
+      <p class="tagline">
+        Conversation designer who follows the data to the real problem, then designs and builds the answer.
+      </p>
+      <p class="hero-actions">
+        <a class="button" href={site.linkedin} rel="me">Connect on LinkedIn</a>
+        <a class="button button-secondary" href={url('/world/')}>Enter the world</a>
+      </p>
+    </div>
   </section>
 
-  <section id="work" aria-labelledby="work-heading">
-    <h2 id="work-heading">Work</h2>
+  <section id="work" class="work" aria-labelledby="work-heading">
+    <h2 id="work-heading" class="section-label">Selected work</h2>
     <ul class="cards">
       <li class="card">
-        <p class="eyebrow">Case study · The Bank</p>
-        <h3><a href={url('/work/point-of-panic/')}>Point of panic: when "contained" didn't mean resolved</a></h3>
-        <p>Customers trying to stop a subscription payment, and how redesigning the journey led to 71% fewer calls after messaging.</p>
-        <p class="card-world"><a href={url('/world/')}>Visit the Bank in 3D</a></p>
+        <div class="card-media">
+          <canvas data-halftone="bank" data-gap="8" aria-hidden="true"></canvas>
+        </div>
+        <ul class="tags" aria-label="Topics">
+          <li>Conversational AI</li>
+          <li>Banking</li>
+          <li>Data analysis</li>
+        </ul>
+        <h3><a class="card-link" href={url('/work/point-of-panic/')}>Point of panic</a></h3>
+        <p>When "contained" didn't mean resolved, and how redesigning the journey led to 71% fewer calls after messaging.</p>
+        <p class="card-extra"><a href={url('/world/')}>Visit the Bank in 3D</a></p>
       </li>
       <li class="card">
-        <p class="eyebrow">Story · The Doughnut Shop</p>
-        <h3><a href={url('/work/doughnut-shop/')}>New system, new habits</a></h3>
+        <div class="card-media">
+          <canvas data-halftone="doughnut" data-gap="8" aria-hidden="true"></canvas>
+        </div>
+        <ul class="tags" aria-label="Topics">
+          <li>Change management</li>
+          <li>Operations</li>
+        </ul>
+        <h3><a class="card-link" href={url('/work/doughnut-shop/')}>New system, new habits</a></h3>
         <p>Bringing in a delivery route system, where the real challenge was changing how the team worked.</p>
+      </li>
+      <li class="card">
+        <div class="card-media">
+          <canvas data-halftone="billboards" data-gap="8" aria-hidden="true"></canvas>
+        </div>
+        <ul class="tags" aria-label="Topics">
+          <li>Colleague feedback</li>
+        </ul>
+        <h3><a class="card-link" href={url('/feedback/')}>What colleagues say</a></h3>
+        <p>"Her curiosity, analytical approach and determination to get to the root cause" made a real difference.</p>
       </li>
     </ul>
   </section>
 
-  <section aria-labelledby="feedback-heading">
-    <h2 id="feedback-heading">What colleagues say</h2>
-    <blockquote>
-      <p>"Her curiosity, analytical approach and determination to get to the root cause enabled us to quickly move from identifying a symptom to understanding the true issue."</p>
-    </blockquote>
-    <p><a href={url('/feedback/')}>Read more feedback</a></p>
-  </section>
+  <script>
+    import '../scripts/halftone.js';
+  </script>
 </Base>
