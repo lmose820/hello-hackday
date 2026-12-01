@@ -1,31 +1,63 @@
 ---
-// Temporary placeholder until the front door (build step 2) is ready.
+// The front door: who I am, what I do and where to go next, in about 10 seconds.
+import Base from '../layouts/Base.astro';
+import { site, url } from '../site.js';
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Coming soon</title>
-    <meta name="description" content="A personal site for a conversation designer. Coming soon." />
-    <style>
-      :root { color-scheme: light dark; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        font-family: system-ui, sans-serif;
-        line-height: 1.5;
-        padding: 1.5rem;
-      }
-      main { max-width: 32rem; text-align: center; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>Coming soon</h1>
-      <p>This site is being built. Check back soon.</p>
-    </main>
-  </body>
-</html>
+<Base description="Lara Moseley is a conversation designer who uses customer language, data and curiosity to find the real problem, then designs and builds the answer.">
+  <section class="hero" aria-labelledby="intro">
+    <canvas class="hero-art" data-halftone="waves" data-animate data-gap="10" aria-hidden="true"></canvas>
+    <div class="hero-text">
+      <h1 id="intro">{site.name}</h1>
+      <p class="tagline">
+        Conversation designer who follows the data to the real problem, then designs and builds the answer.
+      </p>
+      <p class="hero-actions">
+        <a class="button" href={site.linkedin} rel="me">Connect on LinkedIn</a>
+        <a class="button button-secondary" href={url('/world/')}>Enter the world</a>
+      </p>
+    </div>
+  </section>
+
+  <section id="work" class="work" aria-labelledby="work-heading">
+    <h2 id="work-heading" class="section-label">Selected work</h2>
+    <ul class="cards">
+      <li class="card">
+        <div class="card-media">
+          <canvas data-halftone="bank" data-gap="8" aria-hidden="true"></canvas>
+        </div>
+        <ul class="tags" aria-label="Topics">
+          <li>Conversational AI</li>
+          <li>Data analysis</li>
+        </ul>
+        <h3><a class="card-link" href={url('/work/point-of-panic/')}>Point of panic</a></h3>
+        <p>Why spotting frustration and handing over to a person didn't always help, and a focused AI step that reads sentiment, intent and context together.</p>
+        <p class="card-extra"><a href={url('/world/')}>Visit the Bank in 3D</a></p>
+      </li>
+      <li class="card">
+        <div class="card-media">
+          <canvas data-halftone="doughnut" data-gap="8" aria-hidden="true"></canvas>
+        </div>
+        <ul class="tags" aria-label="Topics">
+          <li>Change management</li>
+          <li>Operations</li>
+        </ul>
+        <h3><a class="card-link" href={url('/work/doughnut-shop/')}>New system, new habits</a></h3>
+        <p>Bringing in a delivery route system, where the real challenge was changing how the team worked.</p>
+      </li>
+      <li class="card">
+        <div class="card-media">
+          <canvas data-halftone="billboards" data-gap="8" aria-hidden="true"></canvas>
+        </div>
+        <ul class="tags" aria-label="Topics">
+          <li>Colleague feedback</li>
+        </ul>
+        <h3><a class="card-link" href={url('/feedback/')}>What colleagues say</a></h3>
+        <p>"Her curiosity, analytical approach and determination to get to the root cause" made a real difference.</p>
+      </li>
+    </ul>
+  </section>
+
+  <script>
+    import '../scripts/halftone.js';
+  </script>
+</Base>
