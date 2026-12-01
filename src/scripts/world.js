@@ -4,12 +4,12 @@
 // case study, shown in close-up.
 //
 // How it looks: the scene is drawn normally, then passed through an "oil paint"
-// filter (a Kuwahara filter) with a slow wet-paint shimmer. The same final pass
-// does the swirl between places and the ripples where you tap.
+// filter (a Kuwahara filter), kept fine enough that signs stay readable, with a
+// gentle wet-paint shimmer. The same final pass draws the ripples where you tap.
 //
 // Accessibility: the canvas is decorative (aria-hidden). The header has a
 // "Skip to the money" button, every note's text is in the page, the text
-// version is always one link away, and reduced-motion turns off the swirl,
+// version is always one link away, and reduced-motion turns off the fades,
 // ripples, trails, floating and shimmer.
 
 import * as THREE from 'three';
@@ -54,6 +54,7 @@ function start() {
   const toast = $('[data-status]');
   const guideBtn = $('[data-guide]');
   const skipBtn = $('[data-skip]');
+  const fadeEl = $('[data-fade]');
   const noteUi = $('[data-note-ui]');
   const prevBtn = $('[data-prev]');
   const nextBtn = $('[data-next]');
@@ -65,7 +66,7 @@ function start() {
 
   // ---------- Renderer, paint filter and camera ----------
   const renderer = new THREE.WebGLRenderer({ antialias: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -120,8 +121,7 @@ function start() {
     }, 6000);
   }
 
-  // ---------- The swirl between places (like water down a drain) ----------
-  const swirl = { phase: null, t: 0, then: null };
+  // ---------- A soft fade between places ----------
   function transition(then) {
     busy = true;
     if (reduceMotion.matches) {
@@ -129,23 +129,14 @@ function start() {
       busy = false;
       return;
     }
-    Object.assign(swirl, { phase: 'in', t: 0, then });
-  }
-  function updateSwirl(dt) {
-    if (swirl.phase === 'in') {
-      swirl.t = Math.min(1, swirl.t + dt / 0.9);
-      if (swirl.t === 1) {
-        swirl.then();
-        swirl.phase = 'out';
-      }
-    } else if (swirl.phase === 'out') {
-      swirl.t = Math.max(0, swirl.t - dt / 0.9);
-      if (swirl.t === 0) {
-        swirl.phase = null;
+    fadeEl.classList.add('is-on');
+    setTimeout(() => {
+      then();
+      fadeEl.classList.remove('is-on');
+      setTimeout(() => {
         busy = false;
-      }
-    }
-    post.uniforms.uSwirl.value = easeInOut(swirl.t);
+      }, 400);
+    }, 400);
   }
 
   // ---------- Moving between places ----------
@@ -473,7 +464,7 @@ function start() {
     renderer.setSize(w, h, false);
     renderer.getDrawingBufferSize(bufferSize);
     post.setSize(bufferSize.x, bufferSize.y);
-    post.uniforms.uBrush.value = w < 700 ? 1.3 : 1.8;
+    post.uniforms.uBrush.value = 1.0;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     money.frame(w / h);
@@ -497,7 +488,6 @@ function start() {
     const ripple = post.uniforms.uRipple.value;
     ripple.z += dt;
 
-    updateSwirl(dt);
     if (!reduceMotion.matches) {
       street.animate(calmTime);
       bank.animate(calmTime);
@@ -523,7 +513,7 @@ function start() {
 }
 
 // =====================================================================
-// The paint filter: oil-paint look, wet shimmer, swirl and ripples
+// The paint filter: oil-paint look, wet shimmer and ripples
 // =====================================================================
 function makePaintFilter(renderer) {
   const target = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
@@ -533,8 +523,7 @@ function makePaintFilter(renderer) {
     uAspect: { value: 1 },
     uTime: { value: 0 },
     uPaint: { value: 1 },
-    uBrush: { value: 1.8 },
-    uSwirl: { value: 0 },
+    uBrush: { value: 1.0 },
     uRipple: { value: new THREE.Vector3(0.5, 0.5, 10) },
   };
   const material = new THREE.ShaderMaterial({
@@ -555,7 +544,6 @@ function makePaintFilter(renderer) {
       uniform float uTime;
       uniform float uPaint;
       uniform float uBrush;
-      uniform float uSwirl;
       uniform vec3 uRipple;
       varying vec2 vUv;
 
@@ -567,8 +555,8 @@ function makePaintFilter(renderer) {
         vec2 px = uBrush / uRes;
         vec3 m0 = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), m3 = vec3(0.0);
         vec3 s0 = vec3(0.0), s1 = vec3(0.0), s2 = vec3(0.0), s3 = vec3(0.0);
-        for (int j = 0; j <= 4; j++) {
-          for (int i = 0; i <= 4; i++) {
+        for (int j = 0; j <= 3; j++) {
+          for (int i = 0; i <= 3; i++) {
             vec2 o = vec2(float(i), float(j)) * px;
             vec3 c;
             c = texture2D(tScene, uv + vec2(-o.x, -o.y)).rgb; m0 += c; s0 += c * c;
@@ -577,11 +565,11 @@ function makePaintFilter(renderer) {
             c = texture2D(tScene, uv + vec2(-o.x,  o.y)).rgb; m3 += c; s3 += c * c;
           }
         }
-        m0 /= 25.0; m1 /= 25.0; m2 /= 25.0; m3 /= 25.0;
-        vec3 v0 = abs(s0 / 25.0 - m0 * m0);
-        vec3 v1 = abs(s1 / 25.0 - m1 * m1);
-        vec3 v2 = abs(s2 / 25.0 - m2 * m2);
-        vec3 v3 = abs(s3 / 25.0 - m3 * m3);
+        m0 /= 16.0; m1 /= 16.0; m2 /= 16.0; m3 /= 16.0;
+        vec3 v0 = abs(s0 / 16.0 - m0 * m0);
+        vec3 v1 = abs(s1 / 16.0 - m1 * m1);
+        vec3 v2 = abs(s2 / 16.0 - m2 * m2);
+        vec3 v3 = abs(s3 / 16.0 - m3 * m3);
         float a0 = v0.r + v0.g + v0.b;
         float a1 = v1.r + v1.g + v1.b;
         float a2 = v2.r + v2.g + v2.b;
@@ -598,16 +586,6 @@ function makePaintFilter(renderer) {
         vec2 d = vUv - 0.5;
         d.x *= uAspect;
 
-        // Swirl, like water spiralling down a drain.
-        if (uSwirl > 0.001) {
-          float r = length(d);
-          float ang = uSwirl * uSwirl * 10.0 * exp(-r * 1.8);
-          float s = sin(ang);
-          float c = cos(ang);
-          d = mat2(c, -s, s, c) * d;
-          d *= 1.0 + 1.2 * uSwirl * uSwirl;
-        }
-
         // A ripple spreading out from where you tapped.
         if (uRipple.z < 1.8) {
           vec2 rp = uRipple.xy - 0.5;
@@ -622,7 +600,7 @@ function makePaintFilter(renderer) {
         // Wet paint: a slow wobble.
         if (uPaint > 0.0) {
           float t = uTime * 0.2;
-          d += uPaint * 0.0022 * vec2(
+          d += uPaint * 0.0007 * vec2(
             sin(vUv.y * 22.0 + t * 2.0) + sin(vUv.x * 9.0 - t),
             cos(vUv.x * 19.0 - t * 1.6) + cos(vUv.y * 11.0 + t)
           );
@@ -632,13 +610,10 @@ function makePaintFilter(renderer) {
         vec2 uv = d + 0.5;
         vec3 col = uPaint > 0.0 ? paint(uv) : texture2D(tScene, uv).rgb;
 
-        // Wash into pale paint at the height of the swirl.
-        col = mix(col, vec3(0.92, 0.91, 0.88), smoothstep(0.35, 1.0, uSwirl) * 0.92);
-
         // Soft pale edges and a little canvas grain.
         float edge = smoothstep(0.42, 0.85, length(vUv - 0.5) * 1.2);
-        col = mix(col, vec3(0.93, 0.93, 0.91), edge * 0.35 * uPaint);
-        col += (hash(vUv * uRes + fract(uTime)) - 0.5) * 0.03 * uPaint;
+        col = mix(col, vec3(0.93, 0.93, 0.91), edge * 0.25 * uPaint);
+        col += (hash(vUv * uRes + fract(uTime)) - 0.5) * 0.015 * uPaint;
 
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -1853,10 +1828,6 @@ function mix(a, b, t) {
 
 function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v));
-}
-
-function easeInOut(t) {
-  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 }
 
 // Start once everything above is defined.
