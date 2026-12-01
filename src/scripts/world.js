@@ -126,9 +126,9 @@ function start() {
   }
 
   // ---------- A soft fade between places ----------
-  function transition(then) {
+  function transition(then, instant = false) {
     busy = true;
-    if (reduceMotion.matches) {
+    if (instant || reduceMotion.matches) {
       then();
       busy = false;
       return;
@@ -166,26 +166,26 @@ function start() {
     transition(() => openViewer('notes'));
   }
 
+  // The Doughnut Shop is still: no fades in or out of it.
   function goIntoShop() {
     transition(() => {
       enter(shop, shop.spawn);
       say("You're inside the Doughnut Shop. Your order is waiting at the counter.");
-    });
+    }, true);
   }
 
   function leaveShop() {
     transition(() => {
       enter(street, { x: street.shopDoor.x, z: 3.2 });
       say("You're back on the street.");
-    });
+    }, true);
   }
 
   function receiveDoughnuts() {
     if (mode !== 'walk') return;
     me.target = null;
     keys.clear();
-    say('The baker hands you a dozen doughnuts with sprinkles.');
-    transition(() => openViewer('doughnuts'));
+    transition(() => openViewer('doughnuts'), true);
   }
 
   function skipToMoney() {
@@ -337,13 +337,14 @@ function start() {
     if (blockedBoth && me.target) me.target = null;
 
     const speed = Math.hypot(me.vx, me.vz);
-    const hover = reduceMotion.matches ? 0.12 : 0.12 + Math.sin(t * 1.6) * 0.06;
+    const calm = world.still || reduceMotion.matches;
+    const hover = calm ? 0.12 : 0.12 + Math.sin(t * 1.6) * 0.06;
     player.group.position.set(me.x, hover, me.z);
-    player.group.rotation.z = reduceMotion.matches ? 0 : clamp(-me.vx * 0.04, -0.15, 0.15);
-    player.group.rotation.x = reduceMotion.matches ? 0 : clamp(me.vz * 0.04, -0.15, 0.15);
+    player.group.rotation.z = calm ? 0 : clamp(-me.vx * 0.04, -0.15, 0.15);
+    player.group.rotation.x = calm ? 0 : clamp(me.vz * 0.04, -0.15, 0.15);
 
     // A trail of fading light while moving.
-    if (!reduceMotion.matches && speed > 0.4) {
+    if (!calm && speed > 0.4) {
       me.spawnTimer -= dt;
       if (me.spawnTimer <= 0) {
         me.spawnTimer = 0.035;
@@ -363,7 +364,7 @@ function start() {
         }
       }
     }
-    updateCrowd(world.crowd, dt, t, me);
+    updateCrowd(world.crowd, dt, t, me, world.still);
     moveCamera(dt, false);
   }
 
@@ -406,6 +407,7 @@ function start() {
       noun: 'doughnut',
       closeLabel: 'Back to the shop',
       count: (n, i) => `Doughnut ${i + 1} of ${doughnutStory.length}: ${n.section}`,
+      intro: 'The baker hands you a dozen doughnuts with sprinkles.',
       heading: (n) => n.section,
       link: (n) => `${storyUrl}#${n.anchor}`,
       layout: (snap) => box.show(itemIndex, snap),
@@ -431,6 +433,12 @@ function start() {
     viewer.layout(true);
     setTextOpen(textOpen);
     updateViewerUi();
+    if (viewer.intro) {
+      const intro = document.createElement('span');
+      intro.className = 'visually-hidden';
+      intro.textContent = `${viewer.intro} `;
+      countEl.prepend(intro);
+    }
     nextBtn.focus({ preventScroll: true });
   }
 
@@ -444,7 +452,7 @@ function start() {
       v.leave();
       say(v.leaveMessage);
       guideBtn.focus({ preventScroll: true });
-    });
+    }, v === viewers.doughnuts);
   }
 
   function turnItem(direction) {
@@ -574,7 +582,6 @@ function start() {
     if (!reduceMotion.matches) {
       street.animate(calmTime);
       bank.animate(calmTime);
-      shop.animate(calmTime);
     }
 
     let scene;
@@ -798,7 +805,7 @@ function addCrowd(scene, specs) {
   });
 }
 
-function updateCrowd(crowd, dt, t, me) {
+function updateCrowd(crowd, dt, t, me, still = false) {
   for (const c of crowd) {
     const g = c.ghost.group;
     const near = Math.hypot(g.position.x - me.x, g.position.z - me.z);
@@ -820,7 +827,7 @@ function updateCrowd(crowd, dt, t, me) {
         }
       }
     }
-    g.position.y = reduceMotion.matches ? 0.1 : 0.1 + Math.sin(t * 1.3 + c.phase) * 0.05;
+    g.position.y = still || reduceMotion.matches ? 0.1 : 0.1 + Math.sin(t * 1.3 + c.phase) * 0.05;
     const goal = c.ghost.opacity * clamp((near - 0.8) / 1.8, 0.1, 1);
     const u = c.ghost.material.uniforms.uOpacity;
     u.value += (goal - u.value) * Math.min(1, dt * 3);
@@ -1734,9 +1741,8 @@ function buildShop() {
     { x: -6.5, z: 1.2, seated: true, color: '#c48f7c' },
     { x: -5.1, z: 3.8, seated: true, color: '#9a8fb8' },
     { x: 1.7, z: -1.6, color: '#7fa598' },
-    { x: 3, z: 0.5, area: { minX: 1.5, maxX: 6.5, minZ: -1.5, maxZ: 1.5 }, color: '#9a8fb8', scale: 0.92 },
+    { x: 3.4, z: 0.4, color: '#9a8fb8', scale: 0.92 },
   ]);
-  const baker = crowd[0];
 
   const specks = makeSpecks(50, { minX: -7, maxX: 7, minY: 0.5, maxY: 4.5, minZ: -5, maxZ: 5 }, 44);
   scene.add(specks.points);
@@ -1754,12 +1760,8 @@ function buildShop() {
     spawn: { x: 0, z: 4.3 },
     cameraOffset: { x: 0, y: 6.5, z: 8.5, lookAhead: 2.2 },
     blocked: makeBlocked(bounds, obstacles),
-    animate(t) {
-      baker.ghost.group.rotation.y = Math.sin(t * 0.8) * 0.2;
-      bubble.position.y = 2.75 + Math.sin(t * 2) * 0.05;
-      const s = 1 + Math.sin(t * 3) * 0.08;
-      spot.scale.set(s, s, s);
-    },
+    still: true, // nothing in the Doughnut Shop animates
+    animate() {},
   };
 }
 
@@ -1842,31 +1844,38 @@ function buildDoughnutBox() {
     lidTexture.needsUpdate = true;
   }
 
-  // Twelve doughnuts with icing and sprinkles.
+  // Twelve doughnuts. The icing is a shell over the whole top half of each
+  // doughnut (dripping a little over the sides), with sprinkles resting on it.
+  const R = 0.2; // ring radius
+  const TUBE = 0.09; // dough thickness
+  const ICE = TUBE + 0.007; // icing sits just outside the dough
+  const icingProfile = [];
+  for (let n = 0; n <= 24; n++) {
+    const a = -0.35 + (n / 24) * (Math.PI + 0.7); // from just below the outer edge, over the top, to just below the inner edge
+    icingProfile.push(new THREE.Vector2(R + ICE * Math.cos(a), ICE * Math.sin(a)));
+  }
+  const icingGeo = new THREE.LatheGeometry(icingProfile, 48);
+  const doughGeo = new THREE.TorusGeometry(R, TUBE, 16, 40);
   const icings = ['#f4a7c0', '#fbf3e6', '#7a4a3a', '#f2b8a0', COLORS.yellow, '#c9a0dc'];
   const sprinkleColours = [COLORS.yellow, COLORS.deepBlue, '#ffffff', COLORS.peach, '#e86a8f', '#7fc8b0'];
-  const doughGeo = new THREE.TorusGeometry(0.2, 0.09, 16, 40);
-  const icingGeo = new THREE.TorusGeometry(0.2, 0.093, 16, 40);
   const sprinkleGeo = new THREE.CapsuleGeometry(0.009, 0.035, 2, 6);
   const sprinkleMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
   const rand = rng(5);
   const tmp = new THREE.Object3D();
-  const doughnuts = [];
+  const spots = [];
   for (let k = 0; k < 12; k++) {
     const g = new THREE.Group();
-    g.position.set(((k % 4) - 1.5) * 0.56, 0.13, (Math.floor(k / 4) - 1) * 0.56);
+    g.position.set(((k % 4) - 1.5) * 0.56, 0.04 + TUBE, (Math.floor(k / 4) - 1) * 0.56);
     const dough = new THREE.Mesh(doughGeo, mat('#d9a066'));
     dough.rotation.x = -Math.PI / 2;
-    const icing = new THREE.Mesh(icingGeo, mat(icings[k % icings.length]));
-    icing.rotation.x = -Math.PI / 2;
-    icing.scale.set(1, 1, 0.55);
-    icing.position.y = 0.035;
-    const sprinkles = new THREE.InstancedMesh(sprinkleGeo, sprinkleMat, 22);
-    for (let n = 0; n < 22; n++) {
+    const icing = new THREE.Mesh(icingGeo, new THREE.MeshStandardMaterial({ color: icings[k % icings.length], roughness: 0.45, side: THREE.DoubleSide }));
+    const sprinkles = new THREE.InstancedMesh(sprinkleGeo, sprinkleMat, 26);
+    for (let n = 0; n < 26; n++) {
       const a = rand() * Math.PI * 2;
-      const off = (rand() - 0.5) * 0.12;
-      const rr = 0.2 + off;
-      tmp.position.set(Math.cos(a) * rr, 0.035 + 0.051 * Math.sqrt(Math.max(0, 1 - (off / 0.093) ** 2)) + 0.004, Math.sin(a) * rr);
+      const off = (rand() - 0.5) * 1.4 * ICE; // stay on the top of the icing
+      const rr = R + off;
+      const top = Math.sqrt(Math.max(0, ICE * ICE - off * off));
+      tmp.position.set(Math.cos(a) * rr, top + 0.006, Math.sin(a) * rr);
       tmp.rotation.set(Math.PI / 2, 0, rand() * Math.PI * 2);
       tmp.updateMatrix();
       sprinkles.setMatrixAt(n, tmp.matrix);
@@ -1874,12 +1883,20 @@ function buildDoughnutBox() {
     }
     g.add(dough, icing, sprinkles);
     group.add(g);
-    doughnuts.push({ g, lift: 0, target: 0 });
+    spots.push(g.position);
   }
+
+  // The current doughnut is marked by a ring on the box floor. Nothing moves.
+  const marker = new THREE.Mesh(
+    new THREE.RingGeometry(0.31, 0.345, 48),
+    new THREE.MeshBasicMaterial({ color: '#d6336c' }),
+  );
+  marker.rotation.x = -Math.PI / 2;
+  marker.position.y = 0.045;
+  group.add(marker);
 
   const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
   const centreZ = (lidZ - LH / 2 + BD / 2) / 2;
-  let current = 0;
   return {
     scene,
     camera: cam,
@@ -1893,27 +1910,12 @@ function buildDoughnutBox() {
       cam.lookAt(0, 0, centreZ);
       cam.updateProjectionMatrix();
     },
-    show(index, snap) {
-      current = index;
-      doughnuts.forEach((d, k) => {
-        d.target = k === index ? 1 : 0;
-        if (snap) d.lift = d.target;
-      });
+    show(index) {
+      marker.position.x = spots[index].x;
+      marker.position.z = spots[index].z;
       drawLid(index);
     },
-    update(dt, t) {
-      const k = 1 - Math.exp(-dt * 7);
-      doughnuts.forEach((d, i) => {
-        d.lift += (d.target - d.lift) * k;
-        d.g.position.y = 0.13 + d.lift * 0.22;
-        d.g.scale.setScalar(1 + d.lift * 0.18);
-        d.g.rotation.y = reduceMotion.matches || i !== current ? d.g.rotation.y * (1 - k) : Math.sin(t * 0.8) * 0.5;
-      });
-      if (!reduceMotion.matches) {
-        group.position.y = Math.sin(t * 0.9) * 0.02;
-        group.rotation.x = Math.sin(t * 0.6) * 0.015;
-      }
-    },
+    update() {},
   };
 }
 
