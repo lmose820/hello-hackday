@@ -2,7 +2,7 @@
 layout: ../../layouts/Base.astro
 title: 'Point of panic: when "contained" didn''t mean resolved'
 eyebrow: Case study · The Bank
-world: world/bank/
+world: world/
 description: How customer language, operational data and cross-functional collaboration reshaped a virtual assistant journey for customers trying to stop a subscription payment.
 summary: This case shows how I use customer language, operational data and cross-functional collaboration to challenge an initial assumption and shape a more focused use of AI.
 ---

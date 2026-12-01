@@ -1,0 +1,75 @@
+---
+// The 3D world: a neighbourhood with the Bank on it. Drawn by src/scripts/world.js.
+// This page provides the full-screen frame and every control as real HTML,
+// so the world works with a keyboard and a screen reader.
+import { site, url } from '../../site.js';
+import '../../styles/global.css';
+import '../../styles/world.css';
+---
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The neighbourhood (3D) · {site.name}</title>
+    <meta name="description" content="Walk around Lara Moseley's 3D neighbourhood and visit the Bank to see the Point of panic case study, printed on bank notes. A text version is also available." />
+  </head>
+  <body class="world-page">
+    <main class="world" data-world data-base={url('/')} data-mode="walk">
+      <header class="world-bar">
+        <a class="world-pill world-name" href={url('/')}>{site.name}</a>
+        <nav aria-label="Main">
+          <ul>
+            <li><button class="world-pill" type="button" data-skip>Skip to the money</button></li>
+            <li><a class="world-pill" href={url('/work/point-of-panic/')}>Text version</a></li>
+            <li><a class="world-pill" href={site.linkedin} rel="me">LinkedIn</a></li>
+          </ul>
+        </nav>
+      </header>
+
+      <h1 class="visually-hidden">The neighbourhood: visit the Bank to see the Point of panic case study</h1>
+
+      <div class="world-viewport" data-viewport role="group" aria-label="3D neighbourhood" aria-describedby="world-hint"></div>
+
+      <p class="world-toast" data-status role="status" aria-live="polite"></p>
+
+      <div class="world-bottom" data-bottom>
+        <p id="world-hint" class="world-hint">
+          <span class="badge">Rough prototype</span>
+          Click or tap the ground to walk, or use the arrow keys. Head into the Bank and visit the cashier.
+        </p>
+        <button class="button world-guide" type="button" data-guide>Walk to the Bank</button>
+      </div>
+
+      <section class="note-ui" data-note-ui hidden aria-label="Your bank notes">
+        <button class="note-arrow note-prev" type="button" data-prev aria-label="Previous note">
+          <span aria-hidden="true">‹</span>
+        </button>
+        <button class="note-arrow note-next" type="button" data-next aria-label="Next note">
+          <span aria-hidden="true">›</span>
+        </button>
+        <div id="note-text" class="note-text visually-hidden" data-text></div>
+        <div class="note-bar">
+          <p class="note-count" data-count aria-live="polite"></p>
+          <div class="note-actions">
+            <button type="button" data-text-toggle aria-controls="note-text" aria-expanded="false">Show text</button>
+            <a data-text-link href={url('/work/point-of-panic/')}>Text version</a>
+            <button type="button" data-close>Back to the bank</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="world-fade" data-fade aria-hidden="true"></div>
+
+      <div class="world-fallback" data-fallback hidden>
+        <h2>The 3D world can't load here</h2>
+        <p>Your browser can't show it, but everything in it is in the text version.</p>
+        <p><a class="button" href={url('/work/point-of-panic/')}>Read the case study</a></p>
+      </div>
+    </main>
+
+    <script>
+      import '../../scripts/world.js';
+    </script>
+  </body>
+</html>
