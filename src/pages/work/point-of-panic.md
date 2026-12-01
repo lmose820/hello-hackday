@@ -1,7 +1,7 @@
 ---
 layout: ../../layouts/Base.astro
 title: "Point of panic: when a handoff isn't a resolution"
-tags: [Case study, Conversational AI, Responsible AI, Data analysis]
+tags: [Case study, Conversational AI, Data analysis]
 world: world/
 description: How customer language, operational data and cross-functional collaboration challenged the idea that spotting frustration and handing over to a person helps, and shaped a more focused use of AI.
 summary: This case shows how I use customer language, operational data and cross-functional collaboration to challenge an initial assumption and shape a more focused use of AI.
